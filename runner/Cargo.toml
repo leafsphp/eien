@@ -1,0 +1,21 @@
+[package]
+name = "eien"
+version = "0.0.1"
+edition = "2021"
+description = "Leaf's runtime. Boots your app once and serves every request from memory."
+license = "MIT"
+
+[[bin]]
+name = "eien"
+path = "src/main.rs"
+
+[[bin]]
+name = "eien-load"
+path = "bench/load.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
