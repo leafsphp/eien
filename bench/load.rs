@@ -1,8 +1,9 @@
 //! Minimal HTTP/1.1 load generator for the Eien benchmarks. No dependencies.
 //!
-//!   eien-load <url> [--connections 64] [--seconds 6] [--warmup 2]
+//!   eien-load <url> [--connections 64] [--seconds 6] [--warmup 2] [--prime /path]
 //!
-//! One thread per keep-alive connection. Prints: requests/sec, p50 ms, p99 ms, non-200 count.
+//! One thread per keep-alive connection. With --prime every connection first requests
+//! that path and sends back the cookies it was given, the way a returning visitor would. Prints: requests/sec, p50 ms, p99 ms, non-200 count.
 
 use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -33,6 +34,12 @@ fn main() {
     let seconds = flag("--seconds", 6);
     let warmup = flag("--warmup", 2);
 
+    let prime = args
+        .iter()
+        .position(|a| a == "--prime")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+
     let rest = url.strip_prefix("http://").expect("only http:// urls");
     let (host, path) = match rest.find('/') {
         Some(i) => (rest[..i].to_string(), rest[i..].to_string()),
@@ -46,8 +53,13 @@ fn main() {
         .map(|_| {
             let (host, path) = (host.clone(), path.clone());
             let (recording, stop) = (recording.clone(), stop.clone());
+            let prime = prime.clone();
 
-            thread::spawn(move || client(&host, &path, &recording, &stop))
+            thread::spawn(move || {
+                let cookies = prime.map(|path| cookies_from(&host, &path)).unwrap_or_default();
+
+                client(&host, &path, &cookies, &recording, &stop)
+            })
         })
         .collect();
 
@@ -87,8 +99,32 @@ fn main() {
     );
 }
 
-fn client(host: &str, path: &str, recording: &AtomicBool, stop: &AtomicBool) -> Sample {
-    let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: keep-alive\r\n\r\n");
+/// Requests a path once and returns the cookies it set, as a request header line.
+fn cookies_from(host: &str, path: &str) -> String {
+    let mut response = String::new();
+
+    if let Ok(mut stream) = TcpStream::connect(host) {
+        let _ = stream.write_all(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes());
+        let _ = stream.read_to_string(&mut response);
+    }
+
+    let cookies: Vec<&str> = response
+        .lines()
+        .take_while(|line| !line.is_empty())
+        .filter(|line| line.to_ascii_lowercase().starts_with("set-cookie:"))
+        .filter_map(|line| line[11..].split(';').next())
+        .map(str::trim)
+        .collect();
+
+    if cookies.is_empty() {
+        String::new()
+    } else {
+        format!("Cookie: {}\r\n", cookies.join("; "))
+    }
+}
+
+fn client(host: &str, path: &str, cookies: &str, recording: &AtomicBool, stop: &AtomicBool) -> Sample {
+    let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\n{cookies}Connection: keep-alive\r\n\r\n");
     let mut sample = Sample { micros: Vec::new(), bad: 0 };
     let mut connection: Option<BufReader<TcpStream>> = None;
 
