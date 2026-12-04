@@ -1,0 +1,30 @@
+app:
+  - src
+
+tests:
+  engine: pest
+  parallel: false
+  paths:
+    - tests
+  files:
+    - '*.test.php'
+  coverage:
+    local: false
+    actions: false
+
+actions:
+  run:
+    - tests
+  tests:
+    coverage:
+      actions: false
+  os:
+    - ubuntu-latest
+  php:
+    versions:
+      - '8.2'
+      - '8.3'
+      - '8.4'
+  events:
+    - push
+    - pull_request

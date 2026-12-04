@@ -26,12 +26,24 @@
   "require": {
     "php": "^8.1"
   },
+  "require-dev": {
+    "leafs/alchemy": "^5.0",
+    "pestphp/pest": "*"
+  },
   "bin": [
     "bin/eien"
   ],
   "autoload": {
     "psr-4": {
       "Leaf\\Eien\\": "src"
+    }
+  },
+  "scripts": {
+    "test": "@php vendor/bin/alchemy test"
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
     }
   },
   "minimum-stability": "dev",

@@ -1,3 +1,5 @@
 /bench export-ignore
 /test export-ignore
 /.editorconfig export-ignore
+/tests export-ignore
+/alchemy.yml export-ignore

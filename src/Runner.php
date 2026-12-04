@@ -212,9 +212,9 @@ class Runner
 
     protected static function leafSupportsWorkers(string $root): bool
     {
-        $core = @file_get_contents("$root/vendor/leafs/leaf/src/functions.php");
+        $core = "$root/vendor/leafs/leaf/src/functions.php";
 
-        return $core !== false && strpos($core, 'LEAF_WORKER') !== false;
+        return is_file($core) && strpos((string) file_get_contents($core), 'LEAF_WORKER') !== false;
     }
 
     /**

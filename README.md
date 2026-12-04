@@ -44,7 +44,7 @@ Until the tagged release, install the development versions of Eien, Leaf core an
 leaf install eien@v5.x-dev leaf@v5.x-dev http@v5.x-dev
 ```
 
-If your app uses Auth, Form, Lingo or Inertia, install their `v5.x-dev` versions as well. Those versions clear their per-request state between requests in a worker.
+If your app uses Auth, Form, Lingo, Inertia, CSRF, CORS, Vite or Mail, install their `v5.x-dev` versions as well. Those versions clear their per-request state between requests in a worker.
 
 Then serve your app the way you always have:
 
@@ -92,12 +92,12 @@ frankenphp php-server --worker index.php --listen :8000
 
 - **Code edits restart the workers.** A worker keeps your code in memory, so in development Eien watches your PHP files and `.env` and restarts the workers when they change. With `--prod` nothing is watched and a deploy needs a server restart.
 - **Statics and singletons outlive the request.** Anything you keep in a static property or a global is still there for the next request, which may be a different visitor. Keep per-visitor data in the session, the database or the request.
-- **Use the response helpers to end a request early.** `response()->exit()`, `response()->redirect()` and `app()->halt()` end the request and keep the worker running. A raw `exit()` or `die()` still returns the right response, but the worker has to boot again afterwards.
+- **Use the response helpers to end a request early.** `response()->exit()`, `response()->redirect()` and `app()->halt()` end the request and keep the worker running. A failed CSRF check, an auth middleware that turns a visitor away and a CORS preflight do the same. A raw `exit()` or `die()` still returns the right response, but the worker has to boot again afterwards.
 - **Sessions are isolated between requests** by FrankenPHP itself.
 
-Leaf's Auth, Form, Lingo, Inertia, CSRF and database modules reset their per-request state between requests on their `v5.x` branches. A transaction a request leaves open is rolled back when the request ends, and Leaf Db reconnects when the database server has closed an idle connection. The queue, cache, Redis, mail, file system and Vite modules have not been reviewed for worker mode yet.
+Leaf's Auth, Form, Lingo, Inertia, CSRF, CORS, Vite, Mail and database modules reset their per-request state between requests on their `v5.x` branches. A transaction a request leaves open is rolled back when the request ends, and Leaf Db reconnects when the database server has closed an idle connection. The cache, Redis, queue, file system, session and cookie modules were reviewed and needed no changes.
 
-Packages that keep request data on long-lived objects can register a reset with `Leaf\App::onWorkerRequest()`, which Leaf runs before every request a worker serves. `Leaf\App::afterWorkerRequest()` runs right after a request instead, for things that must be released straight away.
+Packages that keep request data on long-lived objects can register a reset with `Leaf\App::onWorkerRequest()`, which Leaf runs before every request a worker serves. `Leaf\App::afterWorkerRequest()` runs right after a request instead, for things that must be released straight away. A package that ends a request itself can call `Leaf\Http\Halt::now()` where it used to call `exit`.
 
 ## Benchmarks
 
@@ -134,6 +134,7 @@ bench/run.sh /path/to/your/app /some-route /another-route
 | Path | What it is |
 | :-- | :-- |
 | `src/` | The runner: works out how to serve an app, writes the server config and fetches FrankenPHP |
+| `tests/` | Tests for the runner. Run them with `composer test` |
 | `bin/eien` | The `eien` command |
 | `bench/` | The benchmark script, load generator and request profiler. Not shipped in the Composer package. |
 

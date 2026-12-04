@@ -114,18 +114,39 @@ class Runtime
         }
 
         if (!static::download($url, $partial)) {
-            @unlink($partial);
+            is_file($partial) && unlink($partial);
 
             throw new \RuntimeException("could not download $url");
         }
 
         chmod($partial, 0755);
 
+        // a cut-off download or an error page saved as the binary would only fail later, at serve time
+        if (!static::runs($partial)) {
+            is_file($partial) && unlink($partial);
+
+            throw new \RuntimeException("the runtime downloaded from $url does not run on this machine. Try again, or install FrankenPHP yourself and point EIEN_RUNTIME at it");
+        }
+
         if (!rename($partial, $target)) {
             throw new \RuntimeException("could not move the runtime to $target");
         }
 
         return $target;
+    }
+
+    /**
+     * Does the binary at this path start and report its version?
+     */
+    public static function runs(string $binary): bool
+    {
+        if (!is_file($binary) || !is_executable($binary)) {
+            return false;
+        }
+
+        exec(escapeshellarg($binary) . ' version 2>&1', $output, $status);
+
+        return $status === 0;
     }
 
     protected static function download(string $url, string $to): bool
