@@ -95,9 +95,9 @@ frankenphp php-server --worker index.php --listen :8000
 - **Use the response helpers to end a request early.** `response()->exit()`, `response()->redirect()` and `app()->halt()` end the request and keep the worker running. A raw `exit()` or `die()` still returns the right response, but the worker has to boot again afterwards.
 - **Sessions are isolated between requests** by FrankenPHP itself.
 
-Leaf's Auth, Form, Lingo, Inertia and CSRF modules reset their per-request state before each request on their `v5.x` branches. The database, queue, cache, Redis, mail, file system and Vite modules have not been reviewed for worker mode yet.
+Leaf's Auth, Form, Lingo, Inertia, CSRF and database modules reset their per-request state between requests on their `v5.x` branches. A transaction a request leaves open is rolled back when the request ends, and Leaf Db reconnects when the database server has closed an idle connection. The queue, cache, Redis, mail, file system and Vite modules have not been reviewed for worker mode yet.
 
-Packages that keep request data on long-lived objects can register a reset with `Leaf\App::onWorkerRequest()`, which Leaf runs before every request a worker serves.
+Packages that keep request data on long-lived objects can register a reset with `Leaf\App::onWorkerRequest()`, which Leaf runs before every request a worker serves. `Leaf\App::afterWorkerRequest()` runs right after a request instead, for things that must be released straight away.
 
 ## Benchmarks
 
