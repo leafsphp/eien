@@ -74,7 +74,7 @@ php vendor/bin/eien serve --prod
 
 `serve` and `info` accept `--port`, `--host`, `--prod`, `--threads`, `--no-worker`, `--no-watch`, `--jit` and `--verbose`. Run `php vendor/bin/eien help` for details.
 
-Eien writes the server config it generates into a `.eien` folder in your project on every run, along with the server's log. That folder ignores itself in git. Eien has no FrankenPHP build to download on Windows yet, so `leaf serve` keeps using PHP's built-in server there.
+Eien writes the server config it generates into a `.eien` folder in your project on every run, along with the server's log. That folder ignores itself in git. On Windows and on Intel Macs, where Eien has no runtime to download, `leaf serve` keeps using PHP's built-in server. The same happens when the download fails. With `--prod` Eien stops with an error instead, since PHP's built-in server is not meant for production.
 
 ### Without Eien
 
@@ -126,7 +126,7 @@ bench/run.sh /path/to/your/app /some-route /another-route
 ## What Eien does not do yet
 
 - WebSockets. `app()->ws()` was removed in Leaf 5 and Eien does not replace it yet.
-- Windows. There is no FrankenPHP build for Eien to download there yet.
+- Windows and Intel Macs. FrankenPHP publishes a Windows build that Eien does not use yet, and it has no Intel Mac build.
 - Native extensions. Eien runs stock FrankenPHP today and ships no compiled code of its own.
 
 ## In this repository

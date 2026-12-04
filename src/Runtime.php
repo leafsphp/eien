@@ -56,19 +56,22 @@ class Runtime
     }
 
     /**
-     * Name of the prebuilt binary for this machine, or null when there is none
+     * Name of the prebuilt binary for a machine (this one by default), or null when
+     * Eien has none to fetch. FrankenPHP publishes no Intel Mac build, and its Windows
+     * build is a zip Eien does not unpack yet.
      */
-    public static function asset(): ?string
+    public static function asset(?string $family = null, ?string $arch = null): ?string
     {
-        $arch = strtolower(php_uname('m'));
+        $family = $family ?? PHP_OS_FAMILY;
+        $arch = strtolower($arch ?? php_uname('m'));
         $arm = in_array($arch, ['arm64', 'aarch64'], true);
         $intel = in_array($arch, ['x86_64', 'amd64'], true);
 
-        if (PHP_OS_FAMILY === 'Darwin') {
-            return $arm ? 'frankenphp-mac-arm64' : ($intel ? 'frankenphp-mac-x86_64' : null);
+        if ($family === 'Darwin') {
+            return $arm ? 'frankenphp-mac-arm64' : null;
         }
 
-        if (PHP_OS_FAMILY === 'Linux') {
+        if ($family === 'Linux') {
             return $arm ? 'frankenphp-linux-aarch64' : ($intel ? 'frankenphp-linux-x86_64' : null);
         }
 
@@ -105,7 +108,7 @@ class Runtime
         $target = static::managedPath();
         $partial = $target . '.part';
 
-        if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0755, true) && !is_dir(dirname($target))) {
+        if (!is_dir(dirname($target)) && !@mkdir(dirname($target), 0755, true) && !is_dir(dirname($target))) {
             throw new \RuntimeException('could not create ' . dirname($target));
         }
 

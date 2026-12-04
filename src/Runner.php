@@ -254,6 +254,10 @@ class Runner
 
     protected static function cores(): int
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            return max(1, (int) getenv('NUMBER_OF_PROCESSORS')) ?: 4;
+        }
+
         $count = (int) @shell_exec(PHP_OS_FAMILY === 'Darwin' ? 'sysctl -n hw.ncpu 2>/dev/null' : 'nproc 2>/dev/null');
 
         return $count > 0 ? $count : 4;

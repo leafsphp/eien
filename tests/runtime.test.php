@@ -67,6 +67,17 @@ test('the download points at the pinned release for this machine', function () {
     expect(Runtime::downloadUrl())->toBe('https://github.com/php/frankenphp/releases/download/v' . Runtime::VERSION . '/' . $asset);
 });
 
+test('only machines FrankenPHP has a build for get a download', function () {
+    expect(Runtime::asset('Darwin', 'arm64'))->toBe('frankenphp-mac-arm64');
+    expect(Runtime::asset('Linux', 'x86_64'))->toBe('frankenphp-linux-x86_64');
+    expect(Runtime::asset('Linux', 'aarch64'))->toBe('frankenphp-linux-aarch64');
+
+    expect(Runtime::asset('Darwin', 'x86_64'))->toBeNull();
+    expect(Runtime::asset('Windows', 'AMD64'))->toBeNull();
+    expect(Runtime::asset('Linux', 'riscv64'))->toBeNull();
+    expect(Runtime::asset('BSD', 'amd64'))->toBeNull();
+});
+
 test('install puts a working runtime in place and reports progress', function () {
     $lines = [];
 

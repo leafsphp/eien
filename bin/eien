@@ -105,8 +105,16 @@ function serve(array $options, bool $start): int
         echo "  note      $note\n";
     }
 
+    if ($plan['runtime'] === null && !Runtime::supported()) {
+        echo '  note      there is no FrankenPHP build for ' . PHP_OS_FAMILY . '/' . php_uname('m') . " yet\n";
+    }
+
     if (!$start) {
         return 0;
+    }
+
+    if ($plan['runtime'] === null && !Runtime::supported()) {
+        return builtIn($plan);
     }
 
     // the server's own "address in use" error would land in the log file, so check first
@@ -118,9 +126,15 @@ function serve(array $options, bool $start): int
         throw new RuntimeException("port {$plan['port']} is already in use. Try: eien serve --port " . ($plan['port'] + 1));
     }
 
-    $prepared = Runner::prepare($options, static function (string $line) {
-        echo "  $line\n";
-    });
+    try {
+        $prepared = Runner::prepare($options, static function (string $line) {
+            echo "  $line\n";
+        });
+    } catch (Throwable $e) {
+        echo '  note      ' . $e->getMessage() . "\n";
+
+        return builtIn($plan);
+    }
 
     if (!$plan['verbose']) {
         echo "  logs      {$plan['root']}/.eien/server.log\n";
@@ -136,6 +150,26 @@ function serve(array $options, bool $start): int
     }
 
     passthru(implode(' ', array_map('escapeshellarg', array_merge([$prepared['binary']], $prepared['args']))), $status);
+
+    return $status;
+}
+
+/**
+ * Eien must never be the reason an app does not start: when the runtime
+ * cannot be had on this machine, development falls back to PHP's own server.
+ */
+function builtIn(array $plan): int
+{
+    if ($plan['prod']) {
+        throw new RuntimeException('the runtime is not available on this machine. Install FrankenPHP yourself and point EIEN_RUNTIME at it');
+    }
+
+    echo "  serving   with PHP's built-in server instead\n";
+    echo "\n  http://localhost:{$plan['port']}\n\n";
+
+    chdir($plan['root']);
+
+    passthru(implode(' ', array_map('escapeshellarg', [PHP_BINARY, '-S', $plan['host'] . ':' . $plan['port'], '-t', $plan['docroot']])), $status);
 
     return $status;
 }
