@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Leaf\Eien;
+
+/**
+ * Finds (or fetches) the FrankenPHP binary Eien runs apps on.
+ */
+class Runtime
+{
+    /** The FrankenPHP release Eien is tested against */
+    public const VERSION = '1.14.1';
+
+    protected const RELEASES = 'https://github.com/php/frankenphp/releases/download';
+
+    /**
+     * Folder Eien keeps its own files in, shared by every project
+     */
+    public static function home(): string
+    {
+        $base = getenv('EIEN_HOME') ?: ((getenv('HOME') ?: getenv('USERPROFILE') ?: sys_get_temp_dir()) . DIRECTORY_SEPARATOR . '.eien');
+
+        return rtrim($base, '/\\');
+    }
+
+    public static function managedPath(): string
+    {
+        return static::home() . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'frankenphp';
+    }
+
+    /**
+     * Order: $EIEN_RUNTIME, then ~/.eien/bin/frankenphp, then PATH.
+     */
+    public static function locate(): ?string
+    {
+        $custom = getenv('EIEN_RUNTIME');
+
+        if ($custom && is_file($custom)) {
+            return $custom;
+        }
+
+        if (is_file(static::managedPath())) {
+            return static::managedPath();
+        }
+
+        foreach (explode(PATH_SEPARATOR, getenv('PATH') ?: '') as $dir) {
+            $candidate = $dir . DIRECTORY_SEPARATOR . 'frankenphp';
+
+            if ($dir !== '' && is_file($candidate) && is_executable($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Name of the prebuilt binary for this machine, or null when there is none
+     */
+    public static function asset(): ?string
+    {
+        $arch = strtolower(php_uname('m'));
+        $arm = in_array($arch, ['arm64', 'aarch64'], true);
+        $intel = in_array($arch, ['x86_64', 'amd64'], true);
+
+        if (PHP_OS_FAMILY === 'Darwin') {
+            return $arm ? 'frankenphp-mac-arm64' : ($intel ? 'frankenphp-mac-x86_64' : null);
+        }
+
+        if (PHP_OS_FAMILY === 'Linux') {
+            return $arm ? 'frankenphp-linux-aarch64' : ($intel ? 'frankenphp-linux-x86_64' : null);
+        }
+
+        return null;
+    }
+
+    /**
+     * Can Eien run here at all? True when a runtime is present or can be fetched.
+     */
+    public static function supported(): bool
+    {
+        return static::locate() !== null || static::asset() !== null;
+    }
+
+    public static function downloadUrl(): string
+    {
+        $asset = static::asset();
+
+        if ($asset === null) {
+            throw new \RuntimeException('there is no FrankenPHP build for ' . PHP_OS_FAMILY . '/' . php_uname('m') . ' yet');
+        }
+
+        return static::RELEASES . '/v' . static::VERSION . '/' . $asset;
+    }
+
+    /**
+     * Download the runtime into ~/.eien and return its path
+     *
+     * @param callable|null $log Receives one-line progress messages
+     */
+    public static function install(?callable $log = null): string
+    {
+        $url = static::downloadUrl();
+        $target = static::managedPath();
+        $partial = $target . '.part';
+
+        if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0755, true) && !is_dir(dirname($target))) {
+            throw new \RuntimeException('could not create ' . dirname($target));
+        }
+
+        if ($log) {
+            $log("Fetching FrankenPHP " . static::VERSION . " (one time, shared by all your apps)");
+        }
+
+        if (!static::download($url, $partial)) {
+            @unlink($partial);
+
+            throw new \RuntimeException("could not download $url");
+        }
+
+        chmod($partial, 0755);
+
+        if (!rename($partial, $target)) {
+            throw new \RuntimeException("could not move the runtime to $target");
+        }
+
+        return $target;
+    }
+
+    protected static function download(string $url, string $to): bool
+    {
+        // curl shows a progress bar and resumes cleanly; fall back to PHP streams without it
+        if (static::hasCurlBinary()) {
+            passthru('curl -fL --progress-bar -o ' . escapeshellarg($to) . ' ' . escapeshellarg($url), $status);
+
+            return $status === 0;
+        }
+
+        $source = @fopen($url, 'rb');
+
+        if (!$source) {
+            return false;
+        }
+
+        $copied = stream_copy_to_stream($source, fopen($to, 'wb'));
+
+        fclose($source);
+
+        return $copied !== false && $copied > 0;
+    }
+
+    protected static function hasCurlBinary(): bool
+    {
+        exec('command -v curl 2>/dev/null', $output, $status);
+
+        return $status === 0;
+    }
+}

@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "eien"
+name = "eien-load"
 version = "0.0.1"

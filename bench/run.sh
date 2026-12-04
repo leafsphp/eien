@@ -21,8 +21,8 @@ set -u
 APP="$(cd "$1" && pwd)"; shift
 ROUTES=("$@")
 
-HERE="$(cd "$(dirname "$0")/.." && pwd)"
-EIEN="$HERE/target/release/eien"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+EIEN="$HERE/../bin/eien"
 FRANKEN="${EIEN_RUNTIME:-$HOME/.eien/bin/frankenphp}"
 LOAD="$HERE/target/release/eien-load"
 SECONDS_PER_RUN="${SECONDS_PER_RUN:-6}"
@@ -80,9 +80,9 @@ start() {
     case "$1" in
         php-s)       run_server "$1" php -S "127.0.0.1:$PORT" -t "$docroot" "$docroot/index.php" ;;
         frankenphp)  run_server "$1" "$FRANKEN" php-server --listen "127.0.0.1:$PORT" --root "$docroot" ;;
-        eien)      run_server "$1" "$EIEN" serve "$APP" --port "$PORT" $EIEN_FLAGS ;;
-        eien-classic) run_server "$1" "$EIEN" serve "$APP" --port "$PORT" --prod --no-worker $EIEN_FLAGS ;;
-        eien-prod) run_server "$1" "$EIEN" serve "$APP" --port "$PORT" --prod $EIEN_FLAGS ;;
+        eien)      run_server "$1" php "$EIEN" serve "$APP" --port "$PORT" $EIEN_FLAGS ;;
+        eien-classic) run_server "$1" php "$EIEN" serve "$APP" --port "$PORT" --prod --no-worker $EIEN_FLAGS ;;
+        eien-prod) run_server "$1" php "$EIEN" serve "$APP" --port "$PORT" --prod $EIEN_FLAGS ;;
     esac
 }
 

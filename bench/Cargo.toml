@@ -1,0 +1,17 @@
+[package]
+name = "eien-load"
+version = "0.0.1"
+edition = "2021"
+description = "Keep-alive HTTP load generator for Eien's benchmarks."
+license = "MIT"
+
+[[bin]]
+name = "eien-load"
+path = "load.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

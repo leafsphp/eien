@@ -1,0 +1,141 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Eien only needs its own two classes, so it never loads the app's autoloader.
+require __DIR__ . '/../src/Runtime.php';
+require __DIR__ . '/../src/Runner.php';
+
+use Leaf\Eien\Runner;
+use Leaf\Eien\Runtime;
+
+const HELP = <<<'TXT'
+Eien: Leaf's runtime. Boots your app once and serves every request from memory.
+
+Usage:
+  eien serve [path]     Serve the app in this folder
+  eien info [path]      Show how Eien would serve the app, without starting anything
+  eien install          Fetch the runtime into ~/.eien
+
+Options for serve and info:
+  --port <n>         Port to listen on (default 8000)
+  --host <host>      Address to listen on (default localhost, 0.0.0.0 for your network)
+  --prod             Production: no file watching, no file checks, more workers
+  --no-worker        Serve in classic mode (boot on every request)
+  --no-watch         Don't restart workers when files change
+  --threads <n>      Workers to keep booted (default: 4, or 2 per CPU core with --prod)
+  --jit              Turn on the tracing JIT
+  --verbose          Print the server's own logs instead of writing them to .eien/server.log
+
+TXT;
+
+$args = array_slice($argv, 1);
+$command = array_shift($args) ?? 'help';
+
+try {
+    switch ($command) {
+        case 'serve':
+        case 'info':
+            exit(serve(options($args), $command === 'serve'));
+
+        case 'install':
+            $path = Runtime::install(static function (string $line) {
+                echo "$line\n";
+            });
+
+            echo "Runtime ready at $path\n";
+            exit(0);
+
+        case 'help':
+        case '--help':
+        case '-h':
+            echo HELP;
+            exit(0);
+
+        default:
+            throw new RuntimeException("unknown command \"$command\". Try: eien help");
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR, 'eien: ' . $e->getMessage() . "\n");
+    exit(1);
+}
+
+function options(array $args): array
+{
+    $options = [];
+    $flags = ['--prod' => ['prod', true], '--jit' => ['jit', true], '--verbose' => ['verbose', true], '--no-worker' => ['worker', false], '--no-watch' => ['watch', false]];
+    $values = ['--port' => 'port', '--host' => 'host', '--threads' => 'threads'];
+
+    while (($arg = array_shift($args)) !== null) {
+        [$name, $inline] = array_pad(explode('=', $arg, 2), 2, null);
+
+        if (isset($flags[$name])) {
+            $options[$flags[$name][0]] = $flags[$name][1];
+        } elseif (isset($values[$name])) {
+            $value = $inline ?? array_shift($args);
+
+            if ($value === null || $value === '') {
+                throw new RuntimeException("$name needs a value");
+            }
+
+            $options[$values[$name]] = $value;
+        } elseif (strpos($arg, '--') === 0) {
+            throw new RuntimeException("unknown option $arg");
+        } else {
+            $options['root'] = $arg;
+        }
+    }
+
+    return $options;
+}
+
+function serve(array $options, bool $start): int
+{
+    $plan = Runner::plan($options);
+
+    echo "Eien\n";
+    echo "  app       {$plan['root']}\n";
+    echo "  docroot   {$plan['docroot']}\n";
+    echo "  mode      {$plan['mode']}\n";
+    echo '  ' . ($plan['worker'] ? 'workers' : 'threads') . "   {$plan['threads']}\n";
+    echo '  runtime   ' . ($plan['runtime'] ?? 'not installed yet') . "\n";
+
+    foreach ($plan['notes'] as $note) {
+        echo "  note      $note\n";
+    }
+
+    if (!$start) {
+        return 0;
+    }
+
+    // the server's own "address in use" error would land in the log file, so check first
+    $taken = @fsockopen($plan['host'] === '0.0.0.0' ? '127.0.0.1' : $plan['host'], $plan['port'], $errno, $error, 0.2);
+
+    if ($taken) {
+        fclose($taken);
+
+        throw new RuntimeException("port {$plan['port']} is already in use. Try: eien serve --port " . ($plan['port'] + 1));
+    }
+
+    $prepared = Runner::prepare($options, static function (string $line) {
+        echo "  $line\n";
+    });
+
+    if (!$plan['verbose']) {
+        echo "  logs      {$plan['root']}/.eien/server.log\n";
+    }
+
+    echo "\n  http://localhost:{$plan['port']}\n\n";
+
+    chdir($plan['root']);
+
+    // replace this process so signals go straight to the server
+    if (function_exists('pcntl_exec')) {
+        pcntl_exec($prepared['binary'], $prepared['args']);
+    }
+
+    passthru(implode(' ', array_map('escapeshellarg', array_merge([$prepared['binary']], $prepared['args']))), $status);
+
+    return $status;
+}
