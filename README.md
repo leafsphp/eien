@@ -52,15 +52,17 @@ Then serve your app the way you always have:
 leaf serve
 ```
 
-The first run downloads FrankenPHP into `~/.eien`, which happens once and is shared by all your apps. After that, `leaf serve` runs your app in worker mode and restarts the workers whenever you edit a PHP file or your `.env`, so you still see changes on the next request.
+The first run downloads FrankenPHP, about 206 MB, into `~/.eien`, which happens once and is shared by all your apps. After that, `leaf serve` runs your app in worker mode and restarts the workers whenever you edit a PHP file or your `.env`, so you still see changes on the next request.
 
 | Command | What it does |
 | :-- | :-- |
 | `leaf serve` | Serves the app on Eien in worker mode, restarting workers when files change |
 | `leaf serve --prod` | Serves the way production does: no file watching, no file checks, two workers per CPU core |
-| `leaf serve --no-eien` | Uses PHP's built-in server, as if Eien was not installed |
+| `leaf serve --classic` | Uses PHP's built-in server, as if Eien was not installed |
 
-The `leaf serve` integration needs the `v5.x` versions of the Leaf CLI and, for MVC apps, `leafs/mvc-core`. On older versions, or on a server where the Leaf CLI is not installed, use the command that ships with the package:
+Every request prints one line with the time, status, method, path and how long it took.
+
+The `leaf serve` integration needs Leaf CLI 5.1 and, for MVC apps, `leafs/mvc-core` 5.3. `--classic` and the request lines need Leaf CLI 5.2 and `leafs/mvc-core` 5.7, and before those the flag is `--no-eien`, which still works. On older versions, or on a server where the Leaf CLI is not installed, use the command that ships with the package:
 
 ```bash
 php vendor/bin/eien serve --prod
