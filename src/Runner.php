@@ -15,7 +15,7 @@ class Runner
      * Resolve the options into the full picture of how the app will be served.
      * Reads the project, writes nothing.
      *
-     * Options: root, docroot, port, host, prod, worker, watch, threads, jit, verbose
+     * Options: root, docroot, port, host, prod, worker, watch, threads, jit, verbose, requests
      *
      * @return array<string, mixed>
      */
@@ -55,6 +55,8 @@ class Runner
             'threads' => max(1, (int) ($options['threads'] ?? ($prod ? static::cores() * 2 : 4))),
             'jit' => (bool) ($options['jit'] ?? false),
             'verbose' => (bool) ($options['verbose'] ?? false),
+            // one JSON line per request on stderr, for whoever starts the server to print
+            'requests' => !$prod && (bool) ($options['requests'] ?? false),
             'mode' => ($worker ? 'worker' : 'classic') . ', ' . ($prod ? 'production' : ($watch ? 'watching for changes' : 'development')),
             'runtime' => Runtime::locate(),
             'notes' => $notes,
@@ -152,6 +154,13 @@ class Runner
             // no public folder, so the project itself is the web root: keep its private files private
             $out[] = "\t@private path /.* /vendor/* /node_modules/* /composer.json /composer.lock";
             $out[] = "\trespond @private 404";
+        }
+
+        if ($plan['requests'] ?? false) {
+            $out[] = "\tlog {";
+            $out[] = "\t\toutput stderr";
+            $out[] = "\t\tformat json";
+            $out[] = "\t}";
         }
 
         $out[] = "\troot * " . static::quote($plan['docroot']);

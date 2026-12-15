@@ -162,6 +162,14 @@ test('localhost binds to both loopback addresses and 0.0.0.0 to everything', fun
     expect(Runner::caddyfile(Runner::plan(['root' => $root, 'host' => '192.168.1.20'])))->toContain('bind 192.168.1.20');
 });
 
+test('requests are logged to stderr when asked for, and never in production', function () {
+    $root = project(['index.php' => '<?php']);
+
+    expect(Runner::caddyfile(Runner::plan(['root' => $root])))->not->toContain('output stderr');
+    expect(Runner::caddyfile(Runner::plan(['root' => $root, 'requests' => true])))->toContain("log {\n\t\toutput stderr\n\t\tformat json");
+    expect(Runner::caddyfile(Runner::plan(['root' => $root, 'requests' => true, 'prod' => true])))->not->toContain('output stderr');
+});
+
 test('the jit flag adds the tracing JIT settings', function () {
     $root = project(['index.php' => '<?php']);
 
