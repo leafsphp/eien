@@ -30,8 +30,16 @@ beforeEach(function () {
 
     putenv("EIEN_HOME={$this->home}");
 
+    // a FrankenPHP installed on this machine must not decide what these tests find
+    $this->path = getenv('PATH');
+    putenv('PATH=' . project());
+
     OfflineRuntime::$exitCode = 0;
     OfflineRuntime::$reachable = true;
+});
+
+afterEach(function () {
+    putenv("PATH={$this->path}");
 });
 
 test('EIEN_HOME decides where the shared runtime lives', function () {
@@ -52,6 +60,28 @@ test('the managed runtime is found once it is installed', function () {
     fakeRuntime(Runtime::managedPath());
 
     expect(Runtime::locate())->toBe(Runtime::managedPath());
+});
+
+test('a FrankenPHP on the PATH wins over the managed runtime', function () {
+    fakeRuntime(Runtime::managedPath());
+
+    $bin = project();
+    $system = fakeRuntime("$bin/frankenphp");
+
+    putenv("PATH=$bin");
+
+    expect(Runtime::locate())->toBe($system);
+});
+
+test('EIEN_RUNTIME wins over a FrankenPHP on the PATH', function () {
+    $bin = project();
+    fakeRuntime("$bin/frankenphp");
+    $custom = fakeRuntime(project() . '/my-frankenphp');
+
+    putenv("PATH=$bin");
+    putenv("EIEN_RUNTIME=$custom");
+
+    expect(Runtime::locate())->toBe($custom);
 });
 
 test('the download points at the pinned release for this machine', function () {

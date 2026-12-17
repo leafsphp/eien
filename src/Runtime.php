@@ -30,7 +30,9 @@ class Runtime
     }
 
     /**
-     * Order: $EIEN_RUNTIME, then ~/.eien/bin/frankenphp, then PATH.
+     * Order: $EIEN_RUNTIME, then a FrankenPHP on the PATH, then ~/.eien/bin/frankenphp.
+     * One on the PATH comes from a package manager, which keeps it patched, so it
+     * wins over the copy Eien downloaded.
      */
     public static function locate(): ?string
     {
@@ -40,16 +42,16 @@ class Runtime
             return $custom;
         }
 
-        if (is_file(static::managedPath())) {
-            return static::managedPath();
-        }
-
         foreach (explode(PATH_SEPARATOR, getenv('PATH') ?: '') as $dir) {
             $candidate = $dir . DIRECTORY_SEPARATOR . 'frankenphp';
 
             if ($dir !== '' && is_file($candidate) && is_executable($candidate)) {
                 return $candidate;
             }
+        }
+
+        if (is_file(static::managedPath())) {
+            return static::managedPath();
         }
 
         return null;
