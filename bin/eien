@@ -17,6 +17,7 @@ Usage:
   eien serve [path]     Serve the app in this folder
   eien info [path]      Show how Eien would serve the app, without starting anything
   eien install          Fetch the runtime into ~/.eien
+  eien update           Fetch the runtime again for its latest PHP security fixes
 
 Options for serve and info:
   --port <n>         Port to listen on (default 8000)
@@ -46,6 +47,9 @@ try {
 
             echo "Runtime ready at $path\n";
             exit(0);
+
+        case 'update':
+            exit(update());
 
         case 'help':
         case '--help':
@@ -99,7 +103,15 @@ function serve(array $options, bool $start): int
     echo "  docroot   {$plan['docroot']}\n";
     echo "  mode      {$plan['mode']}\n";
     echo '  ' . ($plan['worker'] ? 'workers' : 'threads') . "   {$plan['threads']}\n";
-    echo '  runtime   ' . ($plan['runtime'] ?? 'not installed yet') . "\n";
+    $versions = $plan['runtime'] === null ? null : Runtime::describe($plan['runtime']);
+
+    echo '  runtime   ' . ($plan['runtime'] ?? 'not installed yet') . ($versions ? " (PHP {$versions['php']})" : '') . "\n";
+
+    if ($versions && ($patched = Runtime::behind($versions['php']))) {
+        $fix = Runtime::managed($plan['runtime']) ? 'Run: eien update' : 'Update FrankenPHP with the package manager that installed it';
+
+        echo "  note      PHP {$versions['php']} is missing the security fixes in PHP $patched. $fix\n";
+    }
 
     foreach ($plan['notes'] as $note) {
         echo "  note      $note\n";
@@ -152,6 +164,38 @@ function serve(array $options, bool $start): int
     passthru(implode(' ', array_map('escapeshellarg', array_merge([$prepared['binary']], $prepared['args']))), $status);
 
     return $status;
+}
+
+function update(): int
+{
+    $current = Runtime::locate();
+
+    if ($current !== null && !Runtime::managed($current)) {
+        echo "Eien is using $current, which it did not download.\n";
+        echo "Update it with the package manager that installed it.\n";
+
+        return 0;
+    }
+
+    $result = Runtime::update(static function (string $line) {
+        echo "$line\n";
+    });
+
+    if ($result['after'] === null) {
+        echo "Runtime ready at {$result['path']}\n";
+
+        return 0;
+    }
+
+    echo $result['before'] === null || $result['before'] === $result['after']
+        ? "Runtime is on PHP {$result['after']}\n"
+        : "Runtime moved from PHP {$result['before']} to PHP {$result['after']}\n";
+
+    if ($patched = Runtime::behind($result['after'])) {
+        echo "FrankenPHP has not published a build with PHP $patched yet. Run eien update again in a day.\n";
+    }
+
+    return 0;
 }
 
 /**

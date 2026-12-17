@@ -15,6 +15,18 @@ class Runtime
     protected const RELEASES = 'https://github.com/php/frankenphp/releases/download';
 
     /**
+     * First PHP release on each branch that carries the security fixes
+     * of 17 Dec 2026. A runtime below these gets a note at serve time.
+     */
+    public const PATCHED = [
+        '8.2' => '8.2.37',
+        '8.3' => '8.3.38',
+        '8.4' => '8.4.29',
+        '8.5' => '8.5.14',
+        '8.6' => '8.6.1',
+    ];
+
+    /**
      * Folder Eien keeps its own files in, shared by every project
      */
     public static function home(): string
@@ -104,7 +116,7 @@ class Runtime
      *
      * @param callable|null $log Receives one-line progress messages
      */
-    public static function install(?callable $log = null): string
+    public static function install(?callable $log = null, bool $again = false): string
     {
         $url = static::downloadUrl();
         $target = static::managedPath();
@@ -115,7 +127,7 @@ class Runtime
         }
 
         if ($log) {
-            $log("Fetching FrankenPHP " . static::VERSION . " (one time, shared by all your apps)");
+            $log('Fetching FrankenPHP ' . static::VERSION . ($again ? ' again for its latest PHP build' : ' (shared by all your apps)'));
         }
 
         if (!static::download($url, $partial)) {
@@ -152,6 +164,71 @@ class Runtime
         exec(escapeshellarg($binary) . ' version 2>&1', $output, $status);
 
         return $status === 0;
+    }
+
+    /**
+     * Did Eien download this binary itself?
+     */
+    public static function managed(string $binary): bool
+    {
+        return $binary === static::managedPath();
+    }
+
+    /**
+     * FrankenPHP and PHP versions of a binary, or null when it does not say
+     *
+     * @return array{frankenphp: string, php: string}|null
+     */
+    public static function describe(string $binary): ?array
+    {
+        if (!is_file($binary) || !is_executable($binary)) {
+            return null;
+        }
+
+        exec(escapeshellarg($binary) . ' version 2>&1', $output, $status);
+
+        return $status === 0 ? static::parseVersion(implode("\n", $output)) : null;
+    }
+
+    /**
+     * Read "FrankenPHP v1.14.1 PHP 8.6.0 Caddy v2.11.9 ..."
+     *
+     * @return array{frankenphp: string, php: string}|null
+     */
+    public static function parseVersion(string $output): ?array
+    {
+        if (!preg_match('/FrankenPHP\s+v?(\S+)\s+PHP\s+(\d+\.\d+\.\d+)/', $output, $found)) {
+            return null;
+        }
+
+        return ['frankenphp' => $found[1], 'php' => $found[2]];
+    }
+
+    /**
+     * The PHP release this version should move to for the latest security
+     * fixes, or null when it already has them (or its branch is not listed).
+     */
+    public static function behind(string $php): ?string
+    {
+        $branch = implode('.', array_slice(explode('.', $php), 0, 2));
+        $patched = static::PATCHED[$branch] ?? null;
+
+        return $patched !== null && version_compare($php, $patched, '<') ? $patched : null;
+    }
+
+    /**
+     * Fetch the runtime again. FrankenPHP rebuilds its binaries when PHP ships
+     * security fixes, and the copy in ~/.eien only changes when this runs.
+     *
+     * @return array{path: string, before: ?string, after: ?string}
+     */
+    public static function update(?callable $log = null): array
+    {
+        $before = static::describe(static::managedPath());
+        $path = static::install($log, true);
+        $after = static::describe($path);
+
+        return ['path' => $path, 'before' => $before['php'] ?? null, 'after' => $after['php'] ?? null];
     }
 
     protected static function download(string $url, string $to): bool

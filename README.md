@@ -78,12 +78,22 @@ php vendor/bin/eien serve --prod
 
 Eien writes the server config it generates into a `.eien` folder in your project on every run, along with the server's log. That folder ignores itself in git. On Windows and on Intel Macs, where Eien has no runtime to download, `leaf serve` keeps using PHP's built-in server. The same happens when the download fails. With `--prod` Eien stops with an error instead, since PHP's built-in server is not meant for production.
 
+### Updating the runtime
+
+PHP ships security fixes every few weeks, and FrankenPHP rebuilds its binaries with them. The copy Eien downloaded stays as it was until you fetch it again:
+
+```bash
+php vendor/bin/eien update
+```
+
+`eien serve` and `eien info` show the PHP version of the runtime, and print a note when it is older than the latest security release Eien knows about. A FrankenPHP you installed yourself is yours to update, with the package manager that installed it.
+
 ### In production
 
 The FrankenPHP that Eien downloads is the standalone binary. It is there so `leaf serve` works on your machine with nothing to set up. Don't serve production traffic with it:
 
 - On Linux the standalone binary is built against musl, and FrankenPHP's own [performance guide](https://frankenphp.dev/docs/performance/) recommends a glibc build for production because PHP runs slower on musl.
-- Eien downloads it once and never updates it, so it does not pick up later PHP security fixes.
+- Eien only replaces it when you run `eien update`, so it does not pick up later PHP security fixes by itself.
 
 On a server, install FrankenPHP from its [deb, rpm or apk packages](https://frankenphp.dev/docs/#getting-started) and let your package manager keep it up to date. Eien looks for a runtime in this order and downloads one only when it finds none:
 

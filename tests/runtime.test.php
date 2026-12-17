@@ -141,3 +141,23 @@ test('runs() tells a working binary from a broken or missing one', function () {
     expect(Runtime::runs(fakeRuntime(project() . '/broken', 1)))->toBeFalse();
     expect(Runtime::runs('/definitely/not/here'))->toBeFalse();
 });
+
+test('the version line gives the FrankenPHP and PHP versions', function () {
+    $versions = Runtime::parseVersion('FrankenPHP v1.14.1 PHP 8.6.0 Caddy v2.11.9 h1:abc=');
+
+    expect($versions)->toBe(['frankenphp' => '1.14.1', 'php' => '8.6.0']);
+    expect(Runtime::parseVersion('command not found'))->toBeNull();
+});
+
+test('a PHP below the patched release of its branch is behind', function () {
+    expect(Runtime::behind('8.6.0'))->toBe('8.6.1');
+    expect(Runtime::behind('8.4.28'))->toBe('8.4.29');
+    expect(Runtime::behind('8.3.38'))->toBeNull();
+    expect(Runtime::behind('8.6.2'))->toBeNull();
+    expect(Runtime::behind('9.0.0'))->toBeNull();
+});
+
+test('only the copy in the Eien folder counts as managed', function () {
+    expect(Runtime::managed(Runtime::managedPath()))->toBeTrue();
+    expect(Runtime::managed('/usr/bin/frankenphp'))->toBeFalse();
+});
