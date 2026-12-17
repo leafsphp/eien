@@ -78,6 +78,33 @@ php vendor/bin/eien serve --prod
 
 Eien writes the server config it generates into a `.eien` folder in your project on every run, along with the server's log. That folder ignores itself in git. On Windows and on Intel Macs, where Eien has no runtime to download, `leaf serve` keeps using PHP's built-in server. The same happens when the download fails. With `--prod` Eien stops with an error instead, since PHP's built-in server is not meant for production.
 
+### In production
+
+The FrankenPHP that Eien downloads is the standalone binary. It is there so `leaf serve` works on your machine with nothing to set up. Don't serve production traffic with it:
+
+- On Linux the standalone binary is built against musl, and FrankenPHP's own [performance guide](https://frankenphp.dev/docs/performance/) recommends a glibc build for production because PHP runs slower on musl.
+- Eien downloads it once and never updates it, so it does not pick up later PHP security fixes.
+
+On a server, install FrankenPHP from its [deb, rpm or apk packages](https://frankenphp.dev/docs/#getting-started) and let your package manager keep it up to date. Eien looks for a runtime in this order and downloads one only when it finds none:
+
+1. The binary the `EIEN_RUNTIME` environment variable points at
+2. A `frankenphp` on your `PATH`, which is where the system packages put it
+3. The copy Eien downloaded into `~/.eien`
+
+So with the package installed, the same command serves your app on it and nothing is downloaded:
+
+```bash
+php vendor/bin/eien serve --prod
+```
+
+Run `php vendor/bin/eien info` to see which runtime Eien will use. To use a build that is not on your `PATH`, point Eien at it:
+
+```bash
+EIEN_RUNTIME=/opt/frankenphp/frankenphp php vendor/bin/eien serve --prod
+```
+
+If you deploy with containers, start from FrankenPHP's Debian-based [Docker image](https://frankenphp.dev/docs/docker/) and rebuild it regularly.
+
 ### Without Eien
 
 Eien is a thin layer over FrankenPHP. If you already have FrankenPHP installed you can point it at your entry file yourself:
