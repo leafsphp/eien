@@ -6,7 +6,9 @@ declare(strict_types=1);
 // Eien only needs its own two classes, so it never loads the app's autoloader.
 require __DIR__ . '/../src/Runtime.php';
 require __DIR__ . '/../src/Runner.php';
+require __DIR__ . '/../src/Builder.php';
 
+use Leaf\Eien\Builder;
 use Leaf\Eien\Runner;
 use Leaf\Eien\Runtime;
 
@@ -16,6 +18,7 @@ Eien: Leaf's runtime. Boots your app once and serves every request from memory.
 Usage:
   eien serve [path]     Serve the app in this folder
   eien info [path]      Show how Eien would serve the app, without starting anything
+  eien build [path]     Pack the app and the runtime into one file that runs without PHP
   eien install          Fetch the runtime into ~/.eien
   eien update           Fetch the runtime again for its latest PHP security fixes
 
@@ -28,6 +31,12 @@ Options for serve and info:
   --threads <n>      Workers to keep booted (default: 4, or 2 per CPU core with --prod)
   --jit              Turn on the tracing JIT
   --verbose          Print the server's own logs instead of writing them to .eien/server.log
+
+Options for build:
+  --target <name>    Machine the file will run on: linux-x86_64, linux-aarch64 or mac-arm64 (default: this one)
+  --output <file>    Where to write the file (default: build/<app folder name>)
+  --name <name>      Name the app reports and unpacks under (default: the app folder name)
+  --musl             Use the musl runtime, for Alpine Linux
 
 TXT;
 
@@ -51,6 +60,9 @@ try {
         case 'update':
             exit(update());
 
+        case 'build':
+            exit(build(options($args)));
+
         case 'help':
         case '--help':
         case '-h':
@@ -68,8 +80,8 @@ try {
 function options(array $args): array
 {
     $options = [];
-    $flags = ['--prod' => ['prod', true], '--jit' => ['jit', true], '--verbose' => ['verbose', true], '--no-worker' => ['worker', false], '--no-watch' => ['watch', false]];
-    $values = ['--port' => 'port', '--host' => 'host', '--threads' => 'threads'];
+    $flags = ['--musl' => ['musl', true], '--prod' => ['prod', true], '--jit' => ['jit', true], '--verbose' => ['verbose', true], '--no-worker' => ['worker', false], '--no-watch' => ['watch', false]];
+    $values = ['--port' => 'port', '--host' => 'host', '--threads' => 'threads', '--target' => 'target', '--output' => 'output', '--name' => 'name'];
 
     while (($arg = array_shift($args)) !== null) {
         [$name, $inline] = array_pad(explode('=', $arg, 2), 2, null);
@@ -164,6 +176,34 @@ function serve(array $options, bool $start): int
     passthru(implode(' ', array_map('escapeshellarg', array_merge([$prepared['binary']], $prepared['args']))), $status);
 
     return $status;
+}
+
+function build(array $options): int
+{
+    $plan = Builder::plan($options);
+
+    echo "Eien build\n";
+    echo "  app       {$plan['root']}\n";
+    echo "  target    {$plan['target']}\n";
+    echo '  mode      ' . ($plan['worker'] ? 'worker' : 'classic') . ", production\n";
+
+    foreach ($plan['notes'] as $note) {
+        echo "  note      $note\n";
+    }
+
+    $built = Builder::build($options, static function (string $line) {
+        echo "  $line\n";
+    });
+
+    $file = $built['output'];
+    $shown = strpos($file, getcwd() . DIRECTORY_SEPARATOR) === 0 ? substr($file, strlen(getcwd()) + 1) : $file;
+
+    echo "\n  $shown\n";
+    echo '  ' . round($built['size'] / 1048576) . " MB, {$built['files']} app files, build {$built['id']}\n\n";
+    echo "  Copy it to a {$plan['target']} machine and run it. It needs no PHP there.\n";
+    echo '  It reads .env from the folder it runs in' . ($plan['storage'] ? " and keeps storage/ there.\n" : ".\n");
+
+    return 0;
 }
 
 function update(): int

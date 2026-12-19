@@ -78,6 +78,37 @@ php vendor/bin/eien serve --prod
 
 Eien writes the server config it generates into a `.eien` folder in your project on every run, along with the server's log. That folder ignores itself in git. On Windows and on Intel Macs, where Eien has no runtime to download, `leaf serve` keeps using PHP's built-in server. The same happens when the download fails. With `--prod` Eien stops with an error instead, since PHP's built-in server is not meant for production.
 
+### One file to deploy
+
+`eien build` packs your app and the runtime into a single file. Copy it to a server and run it. The server needs no PHP, no web server and no Composer.
+
+```bash
+php vendor/bin/eien build --target linux-x86_64
+```
+
+```bash
+./build/my-app --port 8080
+```
+
+The file is written to `build/`, named after your app folder. Targets are `linux-x86_64`, `linux-aarch64` and `mac-arm64`, and you can build any of them from any of them. Without `--target` you get a file for the machine you are on.
+
+What goes in and what stays out:
+
+- Your app and its `vendor` folder go in as they are. Run `composer install --no-dev` and your asset build first.
+- `.env` files never go in. The file reads `.env` from the folder you run it in, and real environment variables work too.
+- `.git`, `node_modules`, `tests` and editor folders are left out.
+
+What happens when it runs:
+
+- On first start it unpacks into `~/.cache/eien` and removes older builds of the same app. Later starts skip that step.
+- `storage/` is created in the folder you run it in, starting from the copy in your project, and stays there across new builds. Anything your app writes outside `storage/` is replaced by the next build.
+- `./my-app php leaf db:migrate` runs a script inside the app with the packed PHP.
+- `PORT`, `EIEN_THREADS`, `EIEN_STORAGE` and `EIEN_CACHE` change the port, the worker count and the two folders.
+
+Linux builds use FrankenPHP's glibc runtime, which suits Debian, Ubuntu and most servers. Pass `--musl` for Alpine. The server needs `sh`, `tar` and `gzip`, which every common distribution has.
+
+A built file carries the PHP it was built with. Build again after a PHP security release, since each build fetches the newest runtime.
+
 ### Updating the runtime
 
 PHP ships security fixes every few weeks, and FrankenPHP rebuilds its binaries with them. The copy Eien downloaded stays as it was until you fetch it again:

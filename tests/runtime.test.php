@@ -13,7 +13,7 @@ class OfflineRuntime extends Runtime
 
     public static bool $reachable = true;
 
-    protected static function download(string $url, string $to): bool
+    protected static function download(string $url, string $to, ?string $newerThan = null): bool
     {
         if (!static::$reachable) {
             return false;

@@ -153,6 +153,44 @@ class Runtime
     }
 
     /**
+     * A prebuilt binary for any machine, kept in ~/.eien/runtimes for `eien build`.
+     * Asks the server for a newer copy each time, so a build picks up FrankenPHP's
+     * rebuilds, and keeps the copy it has when the download cannot be reached.
+     *
+     * @param callable|null $log Receives one-line progress messages
+     */
+    public static function fetch(string $asset, ?callable $log = null): string
+    {
+        $target = static::home() . DIRECTORY_SEPARATOR . 'runtimes' . DIRECTORY_SEPARATOR . static::VERSION . DIRECTORY_SEPARATOR . $asset;
+        $partial = $target . '.part';
+        $url = static::RELEASES . '/v' . static::VERSION . '/' . $asset;
+        $have = is_file($target);
+
+        if (!is_dir(dirname($target)) && !@mkdir(dirname($target), 0755, true) && !is_dir(dirname($target))) {
+            throw new \RuntimeException('could not create ' . dirname($target));
+        }
+
+        if ($log) {
+            $log($have ? "Checking for a newer $asset" : 'Fetching ' . $asset . ' (FrankenPHP ' . static::VERSION . ', kept for later builds)');
+        }
+
+        $ok = static::download($url, $partial, $have ? $target : null);
+
+        if ($ok && is_file($partial) && filesize($partial) > 0) {
+            chmod($partial, 0755);
+            rename($partial, $target);
+        } else {
+            is_file($partial) && unlink($partial);
+        }
+
+        if (!is_file($target)) {
+            throw new \RuntimeException("could not download $url");
+        }
+
+        return $target;
+    }
+
+    /**
      * Does the binary at this path start and report its version?
      */
     public static function runs(string $binary): bool
@@ -231,13 +269,22 @@ class Runtime
         return ['path' => $path, 'before' => $before['php'] ?? null, 'after' => $after['php'] ?? null];
     }
 
-    protected static function download(string $url, string $to): bool
+    /**
+     * @param string|null $newerThan Only download when the server's copy is newer than this file
+     */
+    protected static function download(string $url, string $to, ?string $newerThan = null): bool
     {
         // curl shows a progress bar and resumes cleanly; fall back to PHP streams without it
         if (static::hasCurlBinary()) {
-            passthru('curl -fL --progress-bar -o ' . escapeshellarg($to) . ' ' . escapeshellarg($url), $status);
+            $onlyNewer = $newerThan === null ? '' : ' -z ' . escapeshellarg($newerThan);
+
+            passthru('curl -fL --progress-bar' . $onlyNewer . ' -o ' . escapeshellarg($to) . ' ' . escapeshellarg($url), $status);
 
             return $status === 0;
+        }
+
+        if ($newerThan !== null) {
+            return false;
         }
 
         $source = @fopen($url, 'rb');
