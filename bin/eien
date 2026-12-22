@@ -119,10 +119,10 @@ function serve(array $options, bool $start): int
 
     echo '  runtime   ' . ($plan['runtime'] ?? 'not installed yet') . ($versions ? " (PHP {$versions['php']})" : '') . "\n";
 
-    if ($versions && ($patched = Runtime::behind($versions['php']))) {
+    if ($versions && ($stale = Runtime::stale($versions))) {
         $fix = Runtime::managed($plan['runtime']) ? 'Run: eien update' : 'Update FrankenPHP with the package manager that installed it';
 
-        echo "  note      PHP {$versions['php']} is missing the security fixes in PHP $patched. $fix\n";
+        echo "  note      $stale. $fix\n";
     }
 
     foreach ($plan['notes'] as $note) {

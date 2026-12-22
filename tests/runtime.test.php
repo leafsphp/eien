@@ -161,3 +161,10 @@ test('only the copy in the Eien folder counts as managed', function () {
     expect(Runtime::managed(Runtime::managedPath()))->toBeTrue();
     expect(Runtime::managed('/usr/bin/frankenphp'))->toBeFalse();
 });
+
+test('a runtime is stale when its FrankenPHP or its PHP is behind', function () {
+    expect(Runtime::stale(['frankenphp' => '1.14.1', 'php' => '8.6.1']))->toBe('FrankenPHP 1.14.1 is missing the security fixes in ' . Runtime::VERSION);
+    expect(Runtime::stale(['frankenphp' => Runtime::VERSION, 'php' => '8.6.0']))->toBe('PHP 8.6.0 is missing the security fixes in PHP 8.6.1');
+    expect(Runtime::stale(['frankenphp' => Runtime::VERSION, 'php' => '8.6.1']))->toBeNull();
+    expect(Runtime::stale(['frankenphp' => 'test', 'php' => '8.6.1']))->toBeNull();
+});

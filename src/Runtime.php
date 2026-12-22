@@ -10,7 +10,7 @@ namespace Leaf\Eien;
 class Runtime
 {
     /** The FrankenPHP release Eien is tested against */
-    public const VERSION = '1.14.1';
+    public const VERSION = '1.14.2';
 
     protected const RELEASES = 'https://github.com/php/frankenphp/releases/download';
 
@@ -252,6 +252,23 @@ class Runtime
         $patched = static::PATCHED[$branch] ?? null;
 
         return $patched !== null && version_compare($php, $patched, '<') ? $patched : null;
+    }
+
+    /**
+     * Why a runtime should be updated, or null when it is current: its FrankenPHP is
+     * older than the release Eien is tested against, or its PHP misses security fixes.
+     *
+     * @param array{frankenphp: string, php: string} $versions
+     */
+    public static function stale(array $versions): ?string
+    {
+        if (preg_match('/^\d+(\.\d+)+$/', $versions['frankenphp']) && version_compare($versions['frankenphp'], static::VERSION, '<')) {
+            return "FrankenPHP {$versions['frankenphp']} is missing the security fixes in " . static::VERSION;
+        }
+
+        $patched = static::behind($versions['php']);
+
+        return $patched === null ? null : "PHP {$versions['php']} is missing the security fixes in PHP $patched";
     }
 
     /**
